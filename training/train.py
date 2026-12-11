@@ -1,9 +1,11 @@
 
 import pandas as pd
+import numpy as np
 import mlflow
 import mlflow.sklearn
 
 from pathlib import Path
+from time import perf_counter
 
 from mlflow.models import infer_signature
 
@@ -25,28 +27,23 @@ from sklearn.metrics import (
 )
 
 
-
-
+# MLflow setup
 mlflow.set_tracking_uri("http://127.0.0.1:5000")
 mlflow.set_experiment("StudySense")
-mlflow.set_experiment("StudySense")
 
 
-
-
+# Load dataset
 df = pd.read_csv(
     Path("data/raw/student-mat.csv"),
     sep=";"
 )
 
 
-
-
+# Create target
 df["risk"] = (df["G3"] < 10).astype(int)
 
 
-
-
+# Features
 features = [
     "age",
     "studytime",
@@ -73,8 +70,7 @@ categorical_features = [
 ]
 
 
-
-
+# Split data
 X_train, X_test, y_train, y_test = train_test_split(
     X,
     y,
@@ -84,8 +80,7 @@ X_train, X_test, y_train, y_test = train_test_split(
 )
 
 
-
-
+# Models
 models = {
     "Logistic Regression": LogisticRegression(
         max_iter=1000,
@@ -103,8 +98,6 @@ models = {
         class_weight="balanced"
     )
 }
-
-
 
 
 for name, model in models.items():
@@ -149,6 +142,31 @@ for name, model in models.items():
             y_test, predictions, zero_division=0
         )
 
+        # Measure inference latency
+        sample = X_test.iloc[[0]]
+
+        # Warm-up predictions
+        for _ in range(10):
+            pipeline.predict(sample)
+
+        latency_times = []
+
+        # Measure 200 single-record predictions
+        for _ in range(200):
+            start_time = perf_counter()
+
+            pipeline.predict(sample)
+
+            end_time = perf_counter()
+
+            latency_times.append(
+                (end_time - start_time) * 1000
+            )
+
+        p95_latency = float(
+            np.percentile(latency_times, 95)
+        )
+
         # Confusion matrix
         cm = confusion_matrix(y_test, predictions)
 
@@ -158,6 +176,7 @@ for name, model in models.items():
         print("Precision:", round(precision, 3))
         print("Recall:", round(recall, 3))
         print("F1 Score:", round(f1, 3))
+        print("P95 Latency (ms):", round(p95_latency, 3))
         print("\nConfusion Matrix:")
         print(cm)
 
@@ -174,6 +193,7 @@ for name, model in models.items():
         mlflow.log_metric("precision", precision)
         mlflow.log_metric("recall", recall)
         mlflow.log_metric("f1_score", f1)
+        mlflow.log_metric("p95_latency_ms", p95_latency)
 
         # Log confusion matrix as an artifact
         cm_text = (
@@ -193,9 +213,6 @@ for name, model in models.items():
             pipeline.predict(X_train)
         )
 
-        
-        
-        
         mlflow.sklearn.log_model(
             sk_model=pipeline,
             name="model",
@@ -203,8 +220,6 @@ for name, model in models.items():
             input_example=X_train.head(3),
             serialization_format="cloudpickle"
         )
-
-
 
         print(f"MLflow Run logged successfully: {name}")
 

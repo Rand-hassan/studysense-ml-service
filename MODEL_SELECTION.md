@@ -1,4 +1,3 @@
-
 # Model Selection – StudySense
 
 ## 1. Objective
@@ -6,6 +5,7 @@
 StudySense aims to identify students who may be at risk of poor academic performance.
 
 The target variable is:
+
 - 0: Low Risk (G3 >= 10)
 - 1: High Risk (G3 < 10)
 
@@ -16,6 +16,7 @@ Recall is an important metric because failing to identify a high-risk student (F
 The project uses the Mathematics dataset (`student-mat.csv`) from the UCI Student Performance dataset.
 
 Selected features:
+
 - age
 - studytime
 - failures
@@ -26,7 +27,7 @@ Selected features:
 - famsup
 - internet
 
-The target is derived from G3. G3 is excluded from the input features.
+The target is derived from G3. G3 is excluded from the input features to prevent data leakage.
 
 ## 3. Evaluation Results
 
@@ -39,18 +40,21 @@ The target is derived from G3. G3 is excluded from the input features.
 ### Confusion Matrices
 
 **Logistic Regression**
+
 ```text
 [[48, 5],
  [ 2, 24]]
 ```
 
 **Decision Tree**
+
 ```text
 [[48, 5],
  [ 7, 19]]
 ```
 
 **Random Forest**
+
 ```text
 [[49, 4],
  [ 3, 23]]
@@ -61,6 +65,7 @@ The target is derived from G3. G3 is excluded from the input features.
 Logistic Regression is selected as the initial champion candidate.
 
 It achieved:
+
 - Accuracy: 91.1%
 - Recall: 92.3%
 - F1 Score: 87.3%
@@ -84,46 +89,67 @@ The model's prediction is intended as an early-support indicator, not a definiti
 
 ## 6. Promotion Gate
 
-A promotion gate was implemented to ensure that a new model
-is promoted only when it satisfies all deployment conditions.
+A promotion gate was implemented to ensure that a new model is promoted only when it satisfies all deployment conditions.
 
-### Promotion Conditions
+### 6.1 Promotion Conditions
+
+A challenger model must satisfy all three conditions:
 
 - Recall must improve over the current champion.
 - F1 Score must not decrease.
 - P95 inference latency must not exceed 50 ms.
 
-### Gate Testing
+### 6.2 Promotion Gate Implementation
+
+The promotion gate includes the following validation steps:
+
+- Retrieves the latest completed challenger run from MLflow.
+- Validates the required metrics: Recall, F1 Score, and P95 Latency.
+- Checks that a logged model artifact exists.
+- Retrieves the current champion using the MLflow `champion` alias.
+- Validates the champion's Recall and F1 Score.
+- Compares the challenger against the current champion.
+- Promotes the challenger only when all promotion conditions pass.
+
+The implementation also uses separate helper functions for metric validation, run retrieval, model artifact validation, and champion retrieval.
+
+The main promotion logic is executed through a `main()` entry point.
+
+### 6.3 Rejection Tests
 
 **Test 1: Logistic Regression**
 
-- Recall: 0.923
-- F1 Score: 0.873
-- P95 Latency: 10.38 ms
-- Result: Rejected because Recall did not improve over the current champion.
+| Metric | Challenger | Champion |
+|---|---:|---:|
+| Recall | 0.9231 | 0.9231 |
+| F1 Score | 0.8727 | 0.8727 |
+| P95 Latency | 10.38 ms | N/A |
+
+Promotion conditions:
+
+- Recall improved: False
+- F1 did not decrease: True
+- Latency within budget: True
+
+**Result: PROMOTION REJECTED**
+
+The challenger was rejected because its Recall did not improve over the current champion.
 
 **Test 2: Decision Tree**
 
 - Recall: 0.731
 - F1 Score: 0.760
 - P95 Latency: 6.21 ms
-- Result: Rejected because Recall did not improve and F1 Score decreased.
 
-### Final Result
+**Result: PROMOTION REJECTED**
 
-Both tests confirmed that the promotion gate correctly
-blocks models that do not satisfy the promotion conditions.
+The challenger was rejected because its Recall did not improve and its F1 Score decreased.
 
-The existing Champion (Version 2) remained unchanged
-after both tests.
+### 6.4 Successful Promotion Test (Synthetic Test)
 
-### Test 3: Successful Promotion (Synthetic Test)
+A separate test registry named `StudySense-Gate-Test` was created to test the promotion acceptance process without modifying the actual StudySense Champion.
 
-A separate test registry named `StudySense-Gate-Test`
-was created to test the promotion acceptance process
-without modifying the actual StudySense Champion.
-
-A synthetic challenger run was created with these metrics:
+A synthetic challenger run was created with the following metrics:
 
 | Metric | Challenger Value |
 |---|---:|
@@ -139,52 +165,52 @@ All promotion conditions were satisfied:
 
 **Result: PROMOTION SUCCESSFUL**
 
-MLflow registered the challenger as Version 2
-and updated the `champion` alias in the test registry.
+MLflow registered the challenger as Version 2 and updated the `champion` alias in the separate test registry.
 
-The actual `StudySense` Champion remained unchanged.
+The actual StudySense Champion was not modified.
 
-Note: This was a synthetic test to verify the promotion
-mechanism. It does not represent a real model performance improvement.
+Note: This was a synthetic test to verify the promotion mechanism. It does not represent a real model performance improvement.
 
-### Updated Final Result
+### 6.5 Updated Promotion Gate Validation
 
-The promotion gate successfully demonstrated both rejection
-and acceptance scenarios.
+The promotion gate implementation was further improved to:
 
-- Two challengers were rejected because they did not satisfy
-  the promotion conditions.
-- One synthetic challenger was successfully promoted
-  in the separate test registry.
-- The actual StudySense Champion remained unchanged.
+- Retrieve the latest completed challenger run.
+- Validate metric values and reject missing or invalid metrics.
+- Select the latest logged model artifact associated with the challenger run.
+- Verify the current champion before comparison.
+- Separate the main execution logic from helper functions.
 
+The improved implementation was executed successfully.
 
-### Positive Test: Promotion Accepted
+**Latest Logistic Regression Validation:**
 
-A separate test registry named `StudySense-Gate-Test`
-was created to safely test the promotion acceptance process
-without modifying the actual StudySense Champion.
+| Metric | Challenger | Champion |
+|---|---:|---:|
+| Recall | 0.9231 | 0.9231 |
+| F1 Score | 0.8727 | 0.8727 |
+| P95 Latency | 10.38 ms | N/A |
 
-A synthetic challenger run was created with the following metrics:
+**Result: PROMOTION REJECTED**
 
-| Metric | Challenger Value |
-|---|---:|
-| Recall | 0.95 |
-| F1 Score | 0.88 |
-| P95 Latency | 10 ms |
+The rejection was expected because Recall did not improve.
 
-All promotion conditions were satisfied:
+The current champion was then independently verified using the MLflow Registry:
 
-- Recall improved over the test champion.
-- F1 Score did not decrease.
-- P95 latency was below the 50 ms threshold.
+- Champion Version: 2
+- Champion Run ID: `c2f97c56fe294e5ca7b6a9518bcc2c0b`
 
-**Result: PROMOTION SUCCESSFUL**
+The champion version and run ID remained unchanged after the rejection.
 
-MLflow registered the challenger as Version 2
-and updated the `champion` alias in the test registry.
+### 6.6 Final Result
 
-The actual `StudySense` Champion was not modified.
+The promotion gate demonstrated both acceptance and rejection scenarios:
 
-Note: This was a synthetic test to verify the promotion
-mechanism. It does not represent a real model performance improvement.
+- Two real challenger runs were rejected because they did not satisfy the promotion conditions.
+- One synthetic challenger was successfully promoted in the separate test registry.
+- The improved promotion gate correctly rejected the latest Logistic Regression challenger.
+- The actual StudySense Champion remained unchanged at Version 2.
+
+The promotion gate's rejection path and synthetic acceptance mechanism were successfully validated.
+
+A successful promotion using the improved implementation with a real challenger model remains to be verified.
