@@ -20,8 +20,8 @@ spec:
     spec:
       containers:
         - name: studysense-api
-          image: studysense-api:v1
-          imagePullPolicy: IfNotPresent
+          image: ghcr.io/rand-hassan/studysense-api:latest
+          imagePullPolicy: Always
 
           ports:
             - containerPort: 8000
