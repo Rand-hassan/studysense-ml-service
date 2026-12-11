@@ -1,3 +1,4 @@
+
 # StudySense – Student Performance Risk Predictor
 
 ## Project Overview
@@ -37,9 +38,15 @@ studysense-ml-service/
 ├── tests/
 ├── docs/
 ├── k8s/
+│   ├── deployment.yaml
+│   └── service.yaml
+├── Dockerfile
+├── .dockerignore
 ├── register_model.py
 ├── MODEL_SELECTION.md
 ├── requirements.txt
+├── requirements-api.txt
+├── requirements-dev.txt
 └── README.md
 ```
 
@@ -82,6 +89,7 @@ Open the MLflow UI at:
 http://127.0.0.1:5000
 
 The training script compares three candidate models:
+
 - Logistic Regression
 - Decision Tree
 - Random Forest
@@ -119,4 +127,219 @@ The current local registry has version 2 assigned to this alias.
 | Recall | 92.3% |
 | F1 Score | 87.3% |
 
-These results are based on the current test split and should be interpreted with
+These results are based on the current test split and should be interpreted with caution. The test set is relatively small, so the reported metrics may vary with different data splits.
+
+## API Service
+
+The project provides a REST API built with FastAPI.
+
+The API provides the following endpoints:
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/health` | GET | Checks API and model availability |
+| `/predict` | POST | Predicts student performance risk |
+
+The API uses the trained model stored in:
+
+`models/studysense_model.joblib`
+
+### Run the API Locally
+
+Install API dependencies:
+
+```bash
+pip install -r requirements-api.txt
+```
+
+Start the API:
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Open the interactive API documentation at:
+
+http://localhost:8000/docs
+
+## Docker Deployment
+
+The project includes a multi-stage Dockerfile with separate dependency, development, and production stages.
+
+### Build the Docker Image
+
+Run this command from the project root:
+
+```bash
+docker build --target production -t studysense-api:v1 .
+```
+
+### Run the Container
+
+```bash
+docker run -d --name studysense-api -p 8001:8000 studysense-api:v1
+```
+
+### Check Container Status
+
+```bash
+docker ps
+```
+
+### Test the Health Endpoint
+
+```bash
+curl http://localhost:8001/health
+```
+
+Expected response:
+
+```json
+{
+  "status": "ok",
+  "model_loaded": true
+}
+```
+
+### Test the Prediction Endpoint
+
+```bash
+curl -X POST http://localhost:8001/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "age": 18,
+    "studytime": 2,
+    "failures": 0,
+    "absences": 4,
+    "G1": 12,
+    "G2": 13,
+    "schoolsup": "no",
+    "famsup": "yes",
+    "internet": "yes"
+  }'
+```
+
+The API returns a risk label, risk level, and high-risk probability.
+
+## Kubernetes Deployment
+
+The project includes Kubernetes configuration files in the `k8s/` directory:
+
+- `deployment.yaml`: Defines the application Deployment.
+- `service.yaml`: Exposes the application through a NodePort Service.
+
+The deployment uses one replica and includes readiness and liveness probes, as well as CPU and memory resource requests and limits.
+
+The following instructions use Minikube.
+
+### 1. Load the Docker Image into Minikube
+
+```bash
+minikube image load studysense-api:v1
+```
+
+### 2. Apply the Kubernetes Configurations
+
+```bash
+kubectl apply -f k8s/deployment.yaml
+kubectl apply -f k8s/service.yaml
+```
+
+### 3. Check Deployment Status
+
+```bash
+kubectl get pods
+kubectl get deployments
+kubectl get services
+```
+
+Wait until the application Pod shows `1/1 Running`.
+
+### 4. Access the API Using Port Forwarding
+
+Start port forwarding:
+
+```bash
+kubectl port-forward service/studysense-api 8002:8000
+```
+
+Keep this terminal running.
+
+Open another terminal and check the health endpoint:
+
+```bash
+curl http://localhost:8002/health
+```
+
+Expected response:
+
+```json
+{
+  "status": "ok",
+  "model_loaded": true
+}
+```
+
+### 5. Test the Prediction Endpoint
+
+```bash
+curl -X POST http://localhost:8002/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "age": 18,
+    "studytime": 2,
+    "failures": 0,
+    "absences": 4,
+    "G1": 12,
+    "G2": 13,
+    "schoolsup": "no",
+    "famsup": "yes",
+    "internet": "yes"
+  }'
+```
+
+### 6. Verify Kubernetes Self-Healing
+
+Kubernetes automatically replaces a Pod if it is deleted while its Deployment is active.
+
+Check the current Pod:
+
+```bash
+kubectl get pods
+```
+
+Delete the current Pod using its actual name:
+
+```bash
+kubectl delete pod <pod-name>
+```
+
+Check the Pods again:
+
+```bash
+kubectl get pods
+```
+
+A replacement Pod should be created automatically by the Deployment controller.
+
+## Deployment Features
+
+- Multi-stage Docker build.
+- Separate production and development stages.
+- Non-root user in the production container.
+- Docker health check.
+- Configurable model path using the `MODEL_PATH` environment variable.
+- Kubernetes Deployment with one replica.
+- Readiness and liveness probes.
+- CPU and memory resource requests and limits.
+- Kubernetes NodePort Service.
+- Automatic Pod replacement through Kubernetes Deployment self-healing.
+
+## Notes
+
+- The trained model file must be available at `models/studysense_model.joblib` when building the Docker image.
+- The Docker image must be loaded into Minikube before applying the Kubernetes Deployment when using the local Minikube environment.
+- The example commands use different host ports to avoid conflicts with other local services.
+- The Kubernetes port-forward command must remain running while testing the API.
+- The MLflow tracking database and artifacts are local unless a shared tracking server or shared artifact storage is configured.
+
