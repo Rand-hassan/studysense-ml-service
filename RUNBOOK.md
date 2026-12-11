@@ -27,9 +27,6 @@ Stop and remove:
 Start Minikube:
     minikube start --driver=docker
 
-Load image:
-    minikube image load studysense-api:v1
-
 Apply manifests:
     kubectl apply -f k8s/deployment.yaml
     kubectl apply -f k8s/service.yaml
@@ -88,3 +85,35 @@ Check recovery:
     kubectl get all
     kubectl get endpoints studysense-api
     kubectl describe service studysense-api
+
+## 7. Rollback
+Use rollback when a new version does not work and we need to go back to a working one.
+
+Check the revisions of the Deployment:
+    kubectl rollout history deployment/studysense-api
+
+Option A: undo the last change
+    kubectl rollout undo deployment/studysense-api
+    kubectl rollout status deployment/studysense-api --timeout=120s
+
+Option B: go to a specific older image
+Every successful CI run on main pushes an image tagged sha-<full commit hash>. Find the full hash with:
+    git log --format='%H %s' | head
+Check that the image exists:
+    docker manifest inspect ghcr.io/rand-hassan/studysense-api:sha-<full-hash>
+Then switch to it:
+    kubectl set image deployment/studysense-api studysense-api=ghcr.io/rand-hassan/studysense-api:sha-<full-hash>
+    kubectl rollout status deployment/studysense-api --timeout=120s
+
+If the image tag does not exist, the new pod never becomes Ready. Kubernetes keeps the old pod running, so the service stays up. Run Option A to go back.
+
+Note: the manifest uses the latest tag, so "kubectl rollout undo" only changes something after the image was changed with "kubectl set image".
+
+GitOps way: revert the bad commit in Git and push to main.
+    git revert <bad-commit-hash>
+    git push origin main
+If Argo CD is installed on the cluster, it applies the reverted manifests by itself. If not, run:
+    kubectl apply -f k8s/
+
+After a rollback, restart any port-forward, because the pod was replaced:
+    kubectl port-forward service/studysense-api 8002:8000
