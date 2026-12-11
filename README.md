@@ -320,6 +320,105 @@ Check the Pods again:
 kubectl get pods
 ```
 
+## 7. GitOps Deployment with Argo CD
+
+StudySense uses Argo CD to manage Kubernetes deployments through GitOps.
+
+The Argo CD Application configuration is stored in:
+
+`gitops/argocd/application.yaml`
+
+Argo CD monitors the GitHub repository and synchronizes Kubernetes manifests from the `main` branch and `k8s/` directory.
+
+### Automated Sync and Self-Healing
+
+The Argo CD Application enables:
+
+- Automated synchronization.
+- Automatic pruning of resources.
+- Self-healing when the live cluster configuration changes.
+
+### Verify Argo CD Application
+
+Run:
+
+```bash
+kubectl get applications -n argocd
+```
+
+Expected result:
+
+```text
+NAME        SYNC STATUS   HEALTH STATUS
+studysense  Synced        Healthy
+```
+
+### Verify Kubernetes Resources
+
+Run:
+
+```bash
+kubectl get deployments,services,pods
+```
+
+The StudySense API should have one available replica and one running Pod.
+
+### Verify API Health Through Kubernetes
+
+Run:
+
+```bash
+kubectl port-forward service/studysense-api 8003:8000
+```
+
+In another terminal:
+
+```bash
+curl http://localhost:8003/health
+```
+
+Expected response:
+
+```json
+{"status":"ok","model_loaded":true}
+```
+
+### Verify Prediction Through Kubernetes
+
+Run:
+
+```bash
+curl -X POST http://localhost:8003/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "age": 18,
+    "studytime": 2,
+    "failures": 0,
+    "absences": 4,
+    "G1": 12,
+    "G2": 13,
+    "schoolsup": "no",
+    "famsup": "yes",
+    "internet": "yes"
+  }'
+```
+
+Expected response:
+
+```json
+{"risk_label":0,"risk_level":"Low Risk","high_risk_probability":0.017}
+```
+
+### Deployment Verification Results
+
+- Argo CD synchronization: Synced.
+- Argo CD application health: Healthy.
+- Kubernetes Deployment: 1/1 Available.
+- Kubernetes Pod: 1/1 Running.
+- API health endpoint: Successful.
+- Prediction endpoint: Successful.
+- Kubernetes self-healing: Verified.
+
 A replacement Pod should be created automatically by the Deployment controller.
 
 ## Deployment Features
