@@ -1,0 +1,4 @@
+# Everything for development and CI: the API libraries plus testing tools.
+-r requirements-api.txt
+pytest==9.2.0
+httpx==0.29.0
