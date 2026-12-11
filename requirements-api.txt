@@ -1,0 +1,10 @@
+# Libraries the StudySense API needs to load the model and serve predictions.
+# scikit-learn must stay 1.9.1 because the saved model was built with it.
+fastapi==0.165.2
+uvicorn==0.56.0
+pydantic==2.14.4
+scikit-learn==1.9.1
+joblib==1.6.0
+pandas==3.1.2
+numpy==2.5.5
+scipy==1.18.1
