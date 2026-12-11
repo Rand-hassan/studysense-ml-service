@@ -116,3 +116,75 @@ blocks models that do not satisfy the promotion conditions.
 
 The existing Champion (Version 2) remained unchanged
 after both tests.
+
+### Test 3: Successful Promotion (Synthetic Test)
+
+A separate test registry named `StudySense-Gate-Test`
+was created to test the promotion acceptance process
+without modifying the actual StudySense Champion.
+
+A synthetic challenger run was created with these metrics:
+
+| Metric | Challenger Value |
+|---|---:|
+| Recall | 0.95 |
+| F1 Score | 0.88 |
+| P95 Latency | 10.0 ms |
+
+All promotion conditions were satisfied:
+
+- Recall improved over the test champion.
+- F1 Score did not decrease.
+- P95 latency was below the 50 ms threshold.
+
+**Result: PROMOTION SUCCESSFUL**
+
+MLflow registered the challenger as Version 2
+and updated the `champion` alias in the test registry.
+
+The actual `StudySense` Champion remained unchanged.
+
+Note: This was a synthetic test to verify the promotion
+mechanism. It does not represent a real model performance improvement.
+
+### Updated Final Result
+
+The promotion gate successfully demonstrated both rejection
+and acceptance scenarios.
+
+- Two challengers were rejected because they did not satisfy
+  the promotion conditions.
+- One synthetic challenger was successfully promoted
+  in the separate test registry.
+- The actual StudySense Champion remained unchanged.
+
+
+### Positive Test: Promotion Accepted
+
+A separate test registry named `StudySense-Gate-Test`
+was created to safely test the promotion acceptance process
+without modifying the actual StudySense Champion.
+
+A synthetic challenger run was created with the following metrics:
+
+| Metric | Challenger Value |
+|---|---:|
+| Recall | 0.95 |
+| F1 Score | 0.88 |
+| P95 Latency | 10 ms |
+
+All promotion conditions were satisfied:
+
+- Recall improved over the test champion.
+- F1 Score did not decrease.
+- P95 latency was below the 50 ms threshold.
+
+**Result: PROMOTION SUCCESSFUL**
+
+MLflow registered the challenger as Version 2
+and updated the `champion` alias in the test registry.
+
+The actual `StudySense` Champion was not modified.
+
+Note: This was a synthetic test to verify the promotion
+mechanism. It does not represent a real model performance improvement.
