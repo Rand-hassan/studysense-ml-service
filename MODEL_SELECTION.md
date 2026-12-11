@@ -81,3 +81,38 @@ The test set contains only 79 students, including 26 high-risk students. Therefo
 Further evaluation and validation are required before final production deployment.
 
 The model's prediction is intended as an early-support indicator, not a definitive judgment about a student's ability.
+
+## 6. Promotion Gate
+
+A promotion gate was implemented to ensure that a new model
+is promoted only when it satisfies all deployment conditions.
+
+### Promotion Conditions
+
+- Recall must improve over the current champion.
+- F1 Score must not decrease.
+- P95 inference latency must not exceed 50 ms.
+
+### Gate Testing
+
+**Test 1: Logistic Regression**
+
+- Recall: 0.923
+- F1 Score: 0.873
+- P95 Latency: 10.38 ms
+- Result: Rejected because Recall did not improve over the current champion.
+
+**Test 2: Decision Tree**
+
+- Recall: 0.731
+- F1 Score: 0.760
+- P95 Latency: 6.21 ms
+- Result: Rejected because Recall did not improve and F1 Score decreased.
+
+### Final Result
+
+Both tests confirmed that the promotion gate correctly
+blocks models that do not satisfy the promotion conditions.
+
+The existing Champion (Version 2) remained unchanged
+after both tests.
