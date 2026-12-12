@@ -1,0 +1,15 @@
+{
+    "model_name": "StudySense",
+    "champion_version": "2",
+    "run_id": "c2f97c56fe294e5ca7b6a9518bcc2c0b",
+    "metrics": {
+        "recall": 0.9230769230769231,
+        "f1_score": 0.8727272727272727,
+        "p95_latency_ms": 3.562
+    },
+    "latency_benchmark": {
+        "warmup_predictions": 10,
+        "measured_predictions": 200,
+        "measurement_method": "single-row prediction with time.perf_counter"
+    }
+}

@@ -1,4 +1,6 @@
 
+import os
+
 import pandas as pd
 import numpy as np
 import mlflow
@@ -27,23 +29,42 @@ from sklearn.metrics import (
 )
 
 
-# MLflow setup
-mlflow.set_tracking_uri("http://127.0.0.1:5000")
+# ==========================================
+# MLflow Setup
+# ==========================================
+
+TRACKING_URI = os.getenv(
+    "MLFLOW_TRACKING_URI",
+    "http://127.0.0.1:5000"
+)
+
+mlflow.set_tracking_uri(TRACKING_URI)
 mlflow.set_experiment("StudySense")
 
 
-# Load dataset
+# ==========================================
+# Load Dataset
+# ==========================================
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
 df = pd.read_csv(
-    Path("data/raw/student-mat.csv"),
+    PROJECT_ROOT / "data" / "raw" / "student-mat.csv",
     sep=";"
 )
 
 
-# Create target
+# ==========================================
+# Create Target
+# ==========================================
+
 df["risk"] = (df["G3"] < 10).astype(int)
 
 
+# ==========================================
 # Features
+# ==========================================
+
 features = [
     "age",
     "studytime",
@@ -61,16 +82,25 @@ y = df["risk"]
 
 
 numeric_features = [
-    "age", "studytime", "failures",
-    "absences", "G1", "G2"
+    "age",
+    "studytime",
+    "failures",
+    "absences",
+    "G1",
+    "G2"
 ]
 
 categorical_features = [
-    "schoolsup", "famsup", "internet"
+    "schoolsup",
+    "famsup",
+    "internet"
 ]
 
 
-# Split data
+# ==========================================
+# Split Data
+# ==========================================
+
 X_train, X_test, y_train, y_test = train_test_split(
     X,
     y,
@@ -80,7 +110,10 @@ X_train, X_test, y_train, y_test = train_test_split(
 )
 
 
-# Models
+# ==========================================
+# Define Models
+# ==========================================
+
 models = {
     "Logistic Regression": LogisticRegression(
         max_iter=1000,
@@ -99,6 +132,10 @@ models = {
     )
 }
 
+
+# ==========================================
+# Train and Log Experiments
+# ==========================================
 
 for name, model in models.items():
 
@@ -132,14 +169,23 @@ for name, model in models.items():
 
         # Calculate metrics
         accuracy = accuracy_score(y_test, predictions)
+
         precision = precision_score(
-            y_test, predictions, zero_division=0
+            y_test,
+            predictions,
+            zero_division=0
         )
+
         recall = recall_score(
-            y_test, predictions, zero_division=0
+            y_test,
+            predictions,
+            zero_division=0
         )
+
         f1 = f1_score(
-            y_test, predictions, zero_division=0
+            y_test,
+            predictions,
+            zero_division=0
         )
 
         # Measure inference latency
@@ -153,6 +199,7 @@ for name, model in models.items():
 
         # Measure 200 single-record predictions
         for _ in range(200):
+
             start_time = perf_counter()
 
             pipeline.predict(sample)
@@ -184,7 +231,10 @@ for name, model in models.items():
         mlflow.log_param("model_name", name)
         mlflow.log_param("test_size", 0.2)
         mlflow.log_param("split_random_state", 42)
-        mlflow.log_param("target_definition", "G3 < 10 = High Risk")
+        mlflow.log_param(
+            "target_definition",
+            "G3 < 10 = High Risk"
+        )
 
         mlflow.log_params(model.get_params(deep=False))
 

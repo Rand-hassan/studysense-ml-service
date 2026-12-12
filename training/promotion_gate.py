@@ -1,22 +1,32 @@
-
+import json
 import math
-import mlflow
+import os
+from pathlib import Path
 
+import mlflow
 from mlflow import MlflowClient
 from mlflow.exceptions import MlflowException
 
 
 # ==========================================
-# 1. MLflow Configuration
+# 1. Configuration
 # ==========================================
 
-TRACKING_URI = "http://127.0.0.1:5000"
+TRACKING_URI = os.getenv(
+    "MLFLOW_TRACKING_URI",
+    "http://127.0.0.1:5000"
+)
 
 MODEL_NAME = "StudySense"
 EXPERIMENT_NAME = "StudySense"
 
-MAX_P95_LATENCY = 50.0
+CHAMPION_METADATA_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "models"
+    / "champion_metadata.json"
+)
 
+MAX_P95_LATENCY = 50.0
 CHALLENGER_RUN_NAME = "Logistic Regression"
 
 mlflow.set_tracking_uri(TRACKING_URI)
@@ -66,6 +76,37 @@ def get_run_metrics(run, required_metrics):
     return result
 
 
+def load_champion_metadata():
+    """Load the currently approved champion from the project repository."""
+
+    if not CHAMPION_METADATA_PATH.exists():
+        raise FileNotFoundError(
+            f"Champion metadata not found: {CHAMPION_METADATA_PATH}"
+        )
+
+    with open(CHAMPION_METADATA_PATH, "r", encoding="utf-8-sig") as file:
+        metadata = json.load(file)
+
+    if metadata.get("model_name") != MODEL_NAME:
+        raise ValueError("Champion metadata contains an unexpected model name.")
+
+    metrics = metadata.get("metrics", {})
+
+    recall = validate_metric(
+        metrics.get("recall"), "Champion Recall", 0.0, 1.0
+    )
+
+    f1 = validate_metric(
+        metrics.get("f1_score"), "Champion F1 Score", 0.0, 1.0
+    )
+
+    latency = validate_metric(
+        metrics.get("p95_latency_ms"), "Champion P95 Latency", 0.0
+    )
+
+    return metadata, recall, f1, latency
+
+
 def get_experiment():
     """Get the MLflow experiment."""
 
@@ -103,7 +144,7 @@ def get_challenger_run(experiment):
 
 
 def get_challenger_model(experiment, run_id):
-    """Find the latest logged model belonging to the challenger run."""
+    """Find the logged model belonging to the challenger run."""
 
     logged_models = client.search_logged_models(
         experiment_ids=[experiment.experiment_id],
@@ -115,7 +156,6 @@ def get_challenger_model(experiment, run_id):
             "No logged model artifact found for the challenger."
         )
 
-    # Select the newest artifact if multiple models exist.
     challenger_model = max(
         logged_models,
         key=lambda model: getattr(model, "creation_timestamp", 0) or 0
@@ -127,39 +167,14 @@ def get_challenger_model(experiment, run_id):
     return challenger_model.model_uri
 
 
-def get_champion():
-    """Get and validate the current champion."""
+def write_github_output(accepted):
+    """Expose the gate result to later GitHub Actions steps."""
 
-    try:
-        champion_version = client.get_model_version_by_alias(
-            name=MODEL_NAME,
-            alias="champion"
-        )
+    output_path = os.getenv("GITHUB_OUTPUT")
 
-    except MlflowException as error:
-        raise ValueError(
-            "Could not find the current champion model."
-        ) from error
-
-    champion_run = client.get_run(champion_version.run_id)
-
-    if champion_run.info.status != "FINISHED":
-        raise ValueError("Champion run is not finished.")
-
-    metrics = get_run_metrics(
-        champion_run,
-        ["recall", "f1_score"]
-    )
-
-    recall = validate_metric(
-        metrics["recall"], "Champion Recall", 0.0, 1.0
-    )
-
-    f1 = validate_metric(
-        metrics["f1_score"], "Champion F1 Score", 0.0, 1.0
-    )
-
-    return champion_version, recall, f1
+    if output_path:
+        with open(output_path, "a", encoding="utf-8") as file:
+            file.write(f"accepted={'true' if accepted else 'false'}\n")
 
 
 # ==========================================
@@ -170,12 +185,23 @@ def main():
 
     print("\n========== STUDYSENSE PROMOTION GATE ==========")
 
-    # Get experiment
+    # Load the approved champion from the repository.
+    metadata, champion_recall, champion_f1, champion_latency = (
+        load_champion_metadata()
+    )
+
+    print("\n========== CURRENT CHAMPION ==========")
+    print("Version:", metadata.get("champion_version"))
+    print("Run ID:", metadata.get("run_id"))
+    print("Recall:", champion_recall)
+    print("F1 Score:", champion_f1)
+    print("P95 Latency:", champion_latency, "ms")
+
+    # Get the MLflow experiment.
     experiment = get_experiment()
 
-    # Get challenger
+    # Get the latest completed challenger.
     challenger = get_challenger_run(experiment)
-
     challenger_run_id = challenger.info.run_id
 
     challenger_metrics = get_run_metrics(
@@ -202,7 +228,7 @@ def main():
     print("F1 Score:", challenger_f1)
     print("P95 Latency:", challenger_latency, "ms")
 
-    # Validate challenger artifact
+    # Validate challenger artifact.
     model_uri = get_challenger_model(
         experiment,
         challenger_run_id
@@ -210,16 +236,7 @@ def main():
 
     print("\nChallenger model URI:", model_uri)
 
-    # Get current champion
-    champion_version, champion_recall, champion_f1 = get_champion()
-
-    print("\n========== CURRENT CHAMPION ==========")
-    print("Version:", champion_version.version)
-    print("Run ID:", champion_version.run_id)
-    print("Recall:", champion_recall)
-    print("F1 Score:", champion_f1)
-
-    # Promotion conditions
+    # Promotion conditions.
     recall_passed = challenger_recall > champion_recall
     f1_passed = challenger_f1 >= champion_f1
     latency_passed = challenger_latency <= MAX_P95_LATENCY
@@ -229,7 +246,7 @@ def main():
     print("F1 did not decrease:", f1_passed)
     print("Latency within budget:", latency_passed)
 
-    # Promote only if all conditions pass
+    # Reject if any condition fails.
     if not all([
         recall_passed,
         f1_passed,
@@ -250,8 +267,11 @@ def main():
             )
 
         print("The current champion remains unchanged.")
+
+        write_github_output(False)
         return
 
+    # Promote only after all conditions pass.
     print("\nAll conditions passed. Promoting model...")
 
     try:
@@ -268,6 +288,8 @@ def main():
 
         print("\nPROMOTION SUCCESSFUL!")
         print("New Champion Version:", registered_model.version)
+
+        write_github_output(True)
 
     except Exception as error:
         print("\nPROMOTION FAILED!")

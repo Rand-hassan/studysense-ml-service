@@ -1,0 +1,103 @@
+
+name: StudySense ML Promotion
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "training/**"
+      - "data/raw/student-mat.csv"
+      - "requirements.txt"
+      - "requirements-dev.txt"
+      - "requirements-api.txt"
+
+concurrency:
+  group: studysense-ml-promotion
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  train-and-promote:
+    name: Train, Evaluate and Promote
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run project tests
+        run: pytest -v
+
+      - name: Start MLflow Server
+        run: |
+          nohup mlflow server \
+            --backend-store-uri sqlite:///mlflow.db \
+            --default-artifact-root ./mlartifacts \
+            --host 127.0.0.1 \
+            --port 5000 > mlflow.log 2>&1 &
+
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:5000/health; then
+              echo "MLflow server is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "MLflow server failed to start."
+          cat mlflow.log
+          exit 1
+
+      - name: Train models and log experiments
+        env:
+          MLFLOW_TRACKING_URI: http://127.0.0.1:5000
+        run: python training/train.py
+
+      - name: Evaluate Promotion Gate
+        id: gate
+        env:
+          MLFLOW_TRACKING_URI: http://127.0.0.1:5000
+        run: python training/promotion_gate.py
+
+      - name: Export Champion Model
+        if: steps.gate.outputs.accepted == 'true'
+        env:
+          MLFLOW_TRACKING_URI: http://127.0.0.1:5000
+        run: python training/export_model.py
+
+      - name: Commit promoted model
+        if: steps.gate.outputs.accepted == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add models/studysense_model.joblib models/champion_metadata.json
+
+          if git diff --cached --quiet; then
+            echo "No model changes to commit."
+            exit 0
+          fi
+
+          git commit -m "Promote new StudySense champion model"
+          git push origin HEAD:main
+
+      - name: Report rejected candidate
+        if: steps.gate.outputs.accepted == 'false'
+        run: echo "Candidate rejected. Existing champion model was preserved."
