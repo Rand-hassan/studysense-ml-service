@@ -19,3 +19,8 @@ mlruns_backup/
 # Local dataset archives
 data/raw/*.zip
 data/raw/.*zip_old
+
+# Unused dataset files and local archives
+data/student.zip
+data/raw/student-por.csv
+data/raw/student-merge.R

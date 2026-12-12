@@ -1,0 +1,19 @@
+
+services:
+  studysense-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+
+    image: studysense-api:local
+
+    container_name: studysense-api
+
+    ports:
+      - "8000:8000"
+
+    environment:
+      MODEL_PATH: /app/models/studysense_model.joblib
+
+    restart: unless-stopped
