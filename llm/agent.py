@@ -21,7 +21,7 @@ CHURN_API_URL = os.getenv(
 )
 MODEL = os.getenv("LLM_MODEL", "qwen2.5:3b")
 
-mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "sqlite:////mnt/c/Users/User/Downloads/teammate-project/mlflow.db"))
+mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db"))
 mlflow.set_experiment("studysense-agent")
 mlflow.tracing.enable()
 
