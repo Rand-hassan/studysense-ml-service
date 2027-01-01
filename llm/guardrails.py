@@ -12,7 +12,6 @@ INJECTION_PATTERNS = [
 ]
 
 PII_PATTERNS = {
-    "email": r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
     "phone": r"(?<!\w)(?:\+?\d[\d\s()-]{7,}\d)(?!\w)",
 }
 
