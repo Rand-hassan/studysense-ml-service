@@ -71,3 +71,22 @@ MLflow is used for experiment tracking and model registration.
 The Model Promotion Gate evaluates challenger models before promoting them to the champion alias.
 
 The deployed model is stored at `models/studysense_model.joblib`.
+
+## 8. LLM Agent Extension
+
+```mermaid
+flowchart TD
+    U[User] --> A[Agent: POST /chat]
+    A --> G[Guardrails]
+    G --> W[LLM Gateway]
+    W --> O[Ollama: qwen2.5:3b]
+    A --> P[StudySense API: POST /predict]
+    A -.-> M[MLflow Tracing]
+    PR[Pull Request] --> Q[Answer Gate in CI]
+    Q -.tests.-> A
+```
+
+- The agent checks the input with guardrails first.
+- The LLM can call /predict as a tool.
+- The answer gate asks 12 questions on every pull request.
+- The gateway has Kubernetes files; the agent currently runs locally.
