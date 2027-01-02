@@ -214,3 +214,23 @@ The promotion gate demonstrated both acceptance and rejection scenarios:
 The promotion gate's rejection path and synthetic acceptance mechanism were successfully validated.
 
 A successful promotion using the improved implementation with a real challenger model remains to be verified.
+## LLM Selection (Part 2)
+
+We ran the same 12 golden questions on two models, one run each, on a local laptop.
+
+| Criterion | qwen2.5:3b | qwen2.5:1.5b |
+|---|---|---|
+| Quality (8 model questions) | 8/8 | 5/8 |
+| Arabic (3 model questions) | 3/3 | 1/3 |
+| Latency (whole gate run) | 65 s | 56 s |
+| Download size | 1.9 GB | about 1 GB |
+| API cost | none, runs locally | none, runs locally |
+| License | Qwen Research (non-commercial) | Apache 2.0 |
+| Data residency | stays on our machine | stays on our machine |
+
+Choice: qwen2.5:3b.
+It passed the gate. The smaller model was a bit faster, but it failed the gate.
+It gave a risk prediction when the student data was missing, and it was weak in Arabic.
+
+Trade-off: the 3b license is for non-commercial use. This is fine for a university project.
+For commercial use we would need a license or another model.
