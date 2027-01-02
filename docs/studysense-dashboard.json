@@ -1,0 +1,67 @@
+{
+  "uid": "studysense",
+  "title": "StudySense LLM Monitoring",
+  "tags": ["studysense", "llm"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Total Requests",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 5, "w": 8, "x": 0, "y": 0},
+      "targets": [{"expr": "llm_requests_total", "refId": "A"}]
+    },
+    {
+      "id": 2,
+      "title": "Total Errors",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 5, "w": 8, "x": 8, "y": 0},
+      "targets": [{"expr": "llm_errors_total", "refId": "A"}]
+    },
+    {
+      "id": 3,
+      "title": "Total Tokens",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 5, "w": 8, "x": 16, "y": 0},
+      "targets": [{"expr": "llm_tokens_total", "refId": "A"}]
+    },
+    {
+      "id": 4,
+      "title": "Prompt Tokens",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 5},
+      "targets": [{"expr": "llm_prompt_tokens_total", "refId": "A"}]
+    },
+    {
+      "id": 5,
+      "title": "Completion Tokens",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 5},
+      "targets": [{"expr": "llm_completion_tokens_total", "refId": "A"}]
+    },
+    {
+      "id": 6,
+      "title": "Request Latency (Cumulative Seconds)",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 13},
+      "targets": [{"expr": "llm_request_latency_seconds", "refId": "A"}]
+    },
+    {
+      "id": 7,
+      "title": "Requests per Minute",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 13},
+      "targets": [{"expr": "rate(llm_requests_total[5m]) * 60", "refId": "A"}]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-﻿""""StudySense LLM Gateway."""
+﻿"""StudySense LLM Gateway."""
 
 import json
 import os
@@ -15,6 +15,9 @@ _lock = threading.Lock()
 _requests = 0
 _errors = 0
 _total_latency = 0.0
+_prompt_tokens = 0
+_completion_tokens = 0
+_total_tokens = 0
 
 
 class Gateway(BaseHTTPRequestHandler):
@@ -44,7 +47,16 @@ class Gateway(BaseHTTPRequestHandler):
                     f"llm_errors_total {_errors}\n"
                     "# HELP llm_request_latency_seconds Total request latency\n"
                     "# TYPE llm_request_latency_seconds gauge\n"
-                    f"llm_request_latency_seconds { _total_latency }\n"
+                    f"llm_request_latency_seconds {_total_latency}\n"
+                    "# HELP llm_prompt_tokens_total Total prompt tokens\n"
+                    "# TYPE llm_prompt_tokens_total counter\n"
+                    f"llm_prompt_tokens_total {_prompt_tokens}\n"
+                    "# HELP llm_completion_tokens_total Total completion tokens\n"
+                    "# TYPE llm_completion_tokens_total counter\n"
+                    f"llm_completion_tokens_total {_completion_tokens}\n"
+                    "# HELP llm_tokens_total Total tokens\n"
+                    "# TYPE llm_tokens_total counter\n"
+                    f"llm_tokens_total {_total_tokens}\n"
                 )
             body = metrics.encode()
             self.send_response(200)
@@ -60,6 +72,7 @@ class Gateway(BaseHTTPRequestHandler):
 
     def proxy_request(self):
         global _requests, _errors, _total_latency
+        global _prompt_tokens, _completion_tokens, _total_tokens
 
         length = int(self.headers.get("Content-Length", 0))
         body = self.rfile.read(length) if length else None
@@ -80,6 +93,20 @@ class Gateway(BaseHTTPRequestHandler):
         try:
             with urllib.request.urlopen(request, timeout=900) as response:
                 data = response.read()
+
+                prompt = 0
+                completion = 0
+                total = 0
+
+                try:
+                    result = json.loads(data.decode("utf-8"))
+                    usage = result.get("usage", {})
+                    prompt = int(usage.get("prompt_tokens", 0))
+                    completion = int(usage.get("completion_tokens", 0))
+                    total = int(usage.get("total_tokens", prompt + completion))
+                except (ValueError, TypeError, AttributeError):
+                    pass
+
                 self.send_response(response.status)
                 self.send_header(
                     "Content-Type",
@@ -92,6 +119,9 @@ class Gateway(BaseHTTPRequestHandler):
             with _lock:
                 _requests += 1
                 _total_latency += time.perf_counter() - start
+                _prompt_tokens += prompt
+                _completion_tokens += completion
+                _total_tokens += total
 
         except urllib.error.HTTPError as error:
             with _lock:
@@ -109,4 +139,3 @@ class Gateway(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     print(f"StudySense Gateway on port {PORT} -> {UPSTREAM}", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), Gateway).serve_forever()
-

@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: default
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 30s
+
+    scrape_configs:
+      - job_name: studysense-llm-gateway
+        metrics_path: /metrics
+        static_configs:
+          - targets:
+              - studysense-llm-gateway.default.svc.cluster.local:8001
